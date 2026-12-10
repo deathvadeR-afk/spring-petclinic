@@ -66,6 +66,30 @@ public class Pet extends NamedEntity {
 		return this.birthDate;
 	}
 
+	public Integer getAgeInYears(LocalDate onDate) {
+		if (this.birthDate == null) {
+			return null;
+		}
+		if (onDate == null) {
+			throw new IllegalArgumentException("onDate must not be null");
+		}
+		if (onDate.isBefore(this.birthDate)) {
+			throw new IllegalArgumentException("onDate must not be before the birth date");
+		}
+		int years = onDate.getYear() - this.birthDate.getYear();
+		LocalDate birthdayInYear;
+		if (this.birthDate.getMonthValue() == 2 && this.birthDate.getDayOfMonth() == 29 && !onDate.isLeapYear()) {
+			birthdayInYear = LocalDate.of(onDate.getYear(), 3, 1);
+		}
+		else {
+			birthdayInYear = this.birthDate.withYear(onDate.getYear());
+		}
+		if (onDate.isBefore(birthdayInYear)) {
+			years--;
+		}
+		return years;
+	}
+
 	public PetType getType() {
 		return this.type;
 	}
