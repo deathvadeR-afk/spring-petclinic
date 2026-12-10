@@ -15,6 +15,8 @@
  */
 package org.springframework.samples.petclinic.owner;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -126,6 +128,9 @@ class OwnerController {
 		}
 
 		// multiple owners found
+		model.addAttribute("lastName", lastName);
+		String encodedLastName = URLEncoder.encode(lastName, StandardCharsets.UTF_8).replace("+", "%20");
+		model.addAttribute("encodedLastName", encodedLastName);
 		return addPaginationModel(page, model, ownersResults);
 	}
 
