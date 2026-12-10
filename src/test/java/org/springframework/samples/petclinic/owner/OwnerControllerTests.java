@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.test.context.aot.DisabledInAotMode;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -33,6 +34,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasItem;
@@ -232,6 +235,83 @@ class OwnerControllerTests {
 			.andExpect(model().attributeHasFieldErrorCode("owner", "lastName", "notFound"))
 			.andExpect(view().name("owners/findOwners"));
 
+	}
+
+	@Test
+	void keepsSearchOnPageTwoLink() throws Exception {
+		when(this.owners.findByLastNameStartingWith(eq("D"), any(Pageable.class))).thenReturn(pageOfOwners(5, 6));
+		String body = mockMvc.perform(get("/owners?page=1&lastName=D"))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getContentAsString()
+			.replace("&amp;", "&");
+		assertThat(body, containsString("/owners?page=2&lastName=D"));
+	}
+
+	@Test
+	void keepsSearchOnArrowLinks() throws Exception {
+		when(this.owners.findByLastNameStartingWith(eq("D"), any(Pageable.class))).thenReturn(pageOfOwners(5, 11));
+		String body = mockMvc.perform(get("/owners?page=2&lastName=D"))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getContentAsString()
+			.replace("&amp;", "&");
+		assertThat(body, containsString("/owners?page=1&lastName=D"));
+		assertThat(body, containsString("/owners?page=3&lastName=D"));
+	}
+
+	@Test
+	void omitsLastNameFromLinksWhenNoSearch() throws Exception {
+		when(this.owners.findByLastNameStartingWith(eq(""), any(Pageable.class))).thenReturn(pageOfOwners(5, 6));
+		String body = mockMvc.perform(get("/owners?page=1"))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getContentAsString()
+			.replace("&amp;", "&");
+		assertThat(body, containsString("/owners?page=2\""));
+		assertThat(body, not(containsString("lastName=")));
+	}
+
+	@Test
+	void omitsLastNameFromLinksForWhitespaceSearch() throws Exception {
+		when(this.owners.findByLastNameStartingWith(eq(""), any(Pageable.class))).thenReturn(pageOfOwners(5, 6));
+		String body = mockMvc.perform(get("/owners?page=1").param("lastName", "   "))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getContentAsString()
+			.replace("&amp;", "&");
+		assertThat(body, containsString("/owners?page=2\""));
+		assertThat(body, not(containsString("lastName=")));
+	}
+
+	@Test
+	void encodesSearchTextInPagingLinks() throws Exception {
+		when(this.owners.findByLastNameStartingWith(eq("O'Neil Smith"), any(Pageable.class)))
+			.thenReturn(pageOfOwners(5, 6));
+		String body = mockMvc.perform(get("/owners?page=1").param("lastName", "O'Neil Smith"))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getContentAsString()
+			.replace("&amp;", "&");
+		assertThat(body, containsString("/owners?page=2&lastName=O%27Neil%20Smith"));
+	}
+
+	@Test
+	void passesStrippedSearchTextToView() throws Exception {
+		when(this.owners.findByLastNameStartingWith(eq("D"), any(Pageable.class))).thenReturn(pageOfOwners(5, 6));
+		mockMvc.perform(get("/owners?page=1").param("lastName", " D "))
+			.andExpect(status().isOk())
+			.andExpect(model().attribute("lastName", "D"));
+	}
+
+	private Page<Owner> pageOfOwners(int size, long total) {
+		List<Owner> content = java.util.stream.Stream.generate(Owner::new).limit(size).toList();
+		return new PageImpl<>(content, PageRequest.of(0, 5), total);
 	}
 
 	@Test
