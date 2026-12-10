@@ -16,6 +16,7 @@
 package org.springframework.samples.petclinic.owner;
 
 import java.time.LocalDate;
+import java.time.Month;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -64,6 +65,31 @@ public class Pet extends NamedEntity {
 
 	public LocalDate getBirthDate() {
 		return this.birthDate;
+	}
+
+	public Integer getAgeInYears(LocalDate onDate) {
+		if (this.birthDate == null) {
+			return null;
+		}
+		if (onDate == null) {
+			throw new IllegalArgumentException("onDate must not be null");
+		}
+		if (onDate.isBefore(this.birthDate)) {
+			throw new IllegalArgumentException("onDate must not be before the birth date");
+		}
+		int years = onDate.getYear() - this.birthDate.getYear();
+		boolean leapDayBirth = this.birthDate.getMonth() == Month.FEBRUARY && this.birthDate.getDayOfMonth() == 29;
+		LocalDate birthdayInYear;
+		if (leapDayBirth && !onDate.isLeapYear()) {
+			birthdayInYear = LocalDate.of(onDate.getYear(), Month.MARCH, 1);
+		}
+		else {
+			birthdayInYear = this.birthDate.withYear(onDate.getYear());
+		}
+		if (onDate.isBefore(birthdayInYear)) {
+			years--;
+		}
+		return years;
 	}
 
 	public PetType getType() {
